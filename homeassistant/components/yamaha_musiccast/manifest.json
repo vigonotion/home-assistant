@@ -6,7 +6,11 @@
   "requirements": [
     "pyamaha==0.3"
   ],
-  "ssdp": [],
+  "ssdp": [
+    {
+      "manufacturer": "Yamaha Corporation"
+    }
+  ],
   "zeroconf": [],
   "homekit": {},
   "dependencies": [],
