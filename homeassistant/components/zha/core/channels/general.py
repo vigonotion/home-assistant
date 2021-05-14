@@ -1,9 +1,12 @@
 """General channels module for Zigbee Home Automation."""
+from __future__ import annotations
+
 import asyncio
-from typing import Any, Coroutine, List, Optional
+from typing import Any, Coroutine
 
 import zigpy.exceptions
 import zigpy.zcl.clusters.general as general
+from zigpy.zcl.foundation import Status
 
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_call_later
@@ -19,6 +22,7 @@ from ..const import (
     SIGNAL_SET_LEVEL,
     SIGNAL_UPDATE_DEVICE,
 )
+from ..helpers import retryable_req
 from .base import ClientChannel, ZigbeeChannel, parse_and_log_command
 
 
@@ -34,11 +38,84 @@ class AnalogInput(ZigbeeChannel):
     REPORT_CONFIG = [{"attr": "present_value", "config": REPORT_CONFIG_DEFAULT}]
 
 
+@registries.BINDABLE_CLUSTERS.register(general.AnalogOutput.cluster_id)
 @registries.ZIGBEE_CHANNEL_REGISTRY.register(general.AnalogOutput.cluster_id)
 class AnalogOutput(ZigbeeChannel):
     """Analog Output channel."""
 
     REPORT_CONFIG = [{"attr": "present_value", "config": REPORT_CONFIG_DEFAULT}]
+
+    @property
+    def present_value(self) -> float | None:
+        """Return cached value of present_value."""
+        return self.cluster.get("present_value")
+
+    @property
+    def min_present_value(self) -> float | None:
+        """Return cached value of min_present_value."""
+        return self.cluster.get("min_present_value")
+
+    @property
+    def max_present_value(self) -> float | None:
+        """Return cached value of max_present_value."""
+        return self.cluster.get("max_present_value")
+
+    @property
+    def resolution(self) -> float | None:
+        """Return cached value of resolution."""
+        return self.cluster.get("resolution")
+
+    @property
+    def relinquish_default(self) -> float | None:
+        """Return cached value of relinquish_default."""
+        return self.cluster.get("relinquish_default")
+
+    @property
+    def description(self) -> str | None:
+        """Return cached value of description."""
+        return self.cluster.get("description")
+
+    @property
+    def engineering_units(self) -> int | None:
+        """Return cached value of engineering_units."""
+        return self.cluster.get("engineering_units")
+
+    @property
+    def application_type(self) -> int | None:
+        """Return cached value of application_type."""
+        return self.cluster.get("application_type")
+
+    async def async_set_present_value(self, value: float) -> bool:
+        """Update present_value."""
+        try:
+            res = await self.cluster.write_attributes({"present_value": value})
+        except zigpy.exceptions.ZigbeeException as ex:
+            self.error("Could not set value: %s", ex)
+            return False
+        if isinstance(res, list) and all(
+            record.status == Status.SUCCESS for record in res[0]
+        ):
+            return True
+        return False
+
+    @retryable_req(delays=(1, 1, 3))
+    def async_initialize_channel_specific(self, from_cache: bool) -> Coroutine:
+        """Initialize channel."""
+        return self.fetch_config(from_cache)
+
+    async def fetch_config(self, from_cache: bool) -> None:
+        """Get the channel configuration."""
+        attributes = [
+            "min_present_value",
+            "max_present_value",
+            "resolution",
+            "relinquish_default",
+            "description",
+            "engineering_units",
+            "application_type",
+        ]
+        # just populates the cache, if not already done
+        await self.get_attributes(attributes, from_cache=from_cache)
 
 
 @registries.ZIGBEE_CHANNEL_REGISTRY.register(general.AnalogValue.cluster_id)
@@ -140,7 +217,7 @@ class LevelControlChannel(ZigbeeChannel):
     REPORT_CONFIG = ({"attr": "current_level", "config": REPORT_CONFIG_ASAP},)
 
     @property
-    def current_level(self) -> Optional[int]:
+    def current_level(self) -> int | None:
         """Return cached value of the current_level attribute."""
         return self.cluster.get("current_level")
 
@@ -218,7 +295,7 @@ class OnOffChannel(ZigbeeChannel):
         self._off_listener = None
 
     @property
-    def on_off(self) -> Optional[bool]:
+    def on_off(self) -> bool | None:
         """Return cached value of on/off attribute."""
         return self.cluster.get("on_off")
 
@@ -292,7 +369,7 @@ class Ota(ZigbeeChannel):
 
     @callback
     def cluster_command(
-        self, tsn: int, command_id: int, args: Optional[List[Any]]
+        self, tsn: int, command_id: int, args: list[Any] | None
     ) -> None:
         """Handle OTA commands."""
         cmd_name = self.cluster.server_commands.get(command_id, [command_id])[0]
@@ -327,7 +404,7 @@ class PollControl(ZigbeeChannel):
 
     @callback
     def cluster_command(
-        self, tsn: int, command_id: int, args: Optional[List[Any]]
+        self, tsn: int, command_id: int, args: list[Any] | None
     ) -> None:
         """Handle commands received to this cluster."""
         cmd_name = self.cluster.client_commands.get(command_id, [command_id])[0]

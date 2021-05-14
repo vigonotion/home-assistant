@@ -51,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     """Set up MusicCast from a config entry."""
 
     client = MusicCastDevice(entry.data[CONF_HOST], async_get_clientsession(hass), hass.loop)
+
     coordinator = MusicCastDataUpdateCoordinator(hass, client=client)
     await coordinator.async_refresh()
 

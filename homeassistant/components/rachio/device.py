@@ -1,6 +1,7 @@
 """Adapter to wrap the rachiopy api for home assistant."""
+from __future__ import annotations
+
 import logging
-from typing import Optional
 
 import voluptuous as vol
 
@@ -32,6 +33,7 @@ _LOGGER = logging.getLogger(__name__)
 
 ATTR_DEVICES = "devices"
 ATTR_DURATION = "duration"
+PERMISSION_ERROR = "7"
 
 PAUSE_SERVICE_SCHEMA = vol.Schema(
     {
@@ -78,11 +80,18 @@ class RachioPerson:
             # webhooks are normally a list, however if there is an error
             # rachio hands us back a dict
             if isinstance(webhooks, dict):
-                _LOGGER.error(
-                    "Failed to add rachio controller '%s' because of an error: %s",
-                    controller[KEY_NAME],
-                    webhooks.get("error", "Unknown Error"),
-                )
+                if webhooks.get("code") == PERMISSION_ERROR:
+                    _LOGGER.info(
+                        "Not adding controller '%s', only controllers owned by '%s' may be added",
+                        controller[KEY_NAME],
+                        self.username,
+                    )
+                else:
+                    _LOGGER.error(
+                        "Failed to add rachio controller '%s' because of an error: %s",
+                        controller[KEY_NAME],
+                        webhooks.get("error", "Unknown Error"),
+                    )
                 continue
 
             rachio_iro = RachioIro(hass, self.rachio, controller, webhooks)
@@ -231,7 +240,7 @@ class RachioIro:
         # Only enabled zones
         return [z for z in self._zones if z[KEY_ENABLED]]
 
-    def get_zone(self, zone_id) -> Optional[dict]:
+    def get_zone(self, zone_id) -> dict | None:
         """Return the zone with the given ID."""
         for zone in self.list_zones(include_disabled=True):
             if zone[KEY_ID] == zone_id:

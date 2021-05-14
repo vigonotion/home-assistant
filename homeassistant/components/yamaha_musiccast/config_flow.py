@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 from urllib.parse import urlparse
 
 from aiomusiccast import MusicCastDevice
+
 from requests.exceptions import ConnectionError
 import voluptuous as vol
 
@@ -15,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 from homeassistant.components import ssdp
+
 
 
 class MusicCastFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -28,6 +30,7 @@ class MusicCastFlowHandler(ConfigFlow, domain=DOMAIN):
         self.model_name = None
         self.host = None
 
+
     async def async_step_user(
         self, user_input: Optional[ConfigType] = None
     ) -> Dict[str, Any]:
@@ -38,6 +41,8 @@ class MusicCastFlowHandler(ConfigFlow, domain=DOMAIN):
         self, user_input: Optional[ConfigType] = None, prepare: bool = False
     ) -> Dict[str, Any]:
         """Config flow handler for MusicCast."""
+
+        errors = {}
 
         # Request user input, unless we are preparing discovery flow
         if user_input is None and not prepare:
@@ -120,7 +125,6 @@ class MusicCastFlowHandler(ConfigFlow, domain=DOMAIN):
             )
 
         return self.async_show_form(step_id="confirm")
-
 
 # config_entry_flow.register_discovery_flow(
 #     DOMAIN, "MusicCast", _async_has_devices, config_entries.CONN_CLASS_UNKNOWN

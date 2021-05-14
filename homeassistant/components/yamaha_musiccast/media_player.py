@@ -2,6 +2,7 @@
 from typing import Callable, List
 
 from aiomusiccast import MusicCastMediaContent
+import math
 import voluptuous as vol
 
 from homeassistant.components.media_player import BrowseMedia, MediaPlayerEntity
@@ -9,6 +10,7 @@ from homeassistant.components.media_player.const import (
     MEDIA_CLASS_DIRECTORY,
     MEDIA_CLASS_TRACK,
     MEDIA_TYPE_MUSIC,
+    MEDIA_TYPE_TRACK,
     REPEAT_MODE_ALL,
     REPEAT_MODE_OFF,
     REPEAT_MODE_ONE,
@@ -44,11 +46,28 @@ from ...helpers import entity_platform
 
 PARALLEL_UPDATES = 1
 
+DEFAULT_ZONE = "main"
+
+BROWSABLE_INPUTS = [
+    "usb",
+    "server",
+    "net_radio",
+    "rhapsody",
+    "napster",
+    "pandora",
+    "siriusxm",
+    "juke",
+    "radiko",
+    "qobuz",
+    "deezer",
+    "amazon_music",
+]
+
 
 async def async_setup_entry(
         hass: HomeAssistantType,
         entry: ConfigEntry,
-        async_add_entities: Callable[[List[Entity], bool], None],
+        async_add_entities: Callable[[List[Entity], bool], None]
 ) -> None:
     """Set up MusicCast sensor based on a config entry."""
     coordinator: MusicCastDataUpdateCoordinator[MusicCastData] = hass.data[DOMAIN][
@@ -108,22 +127,22 @@ async def async_setup_entry(
 
 
 MUSIC_PLAYER_SUPPORT = (
-        SUPPORT_PAUSE
-        | SUPPORT_VOLUME_SET
-        | SUPPORT_VOLUME_MUTE
-        | SUPPORT_TURN_ON
-        | SUPPORT_TURN_OFF
-        | SUPPORT_CLEAR_PLAYLIST
-        | SUPPORT_PLAY
-        | SUPPORT_SHUFFLE_SET
-        | SUPPORT_REPEAT_SET
-        | SUPPORT_PREVIOUS_TRACK
-        | SUPPORT_NEXT_TRACK
-        | SUPPORT_SELECT_SOUND_MODE
-        | SUPPORT_SELECT_SOURCE
-        | SUPPORT_STOP
-        | SUPPORT_BROWSE_MEDIA
-        | SUPPORT_PLAY_MEDIA
+    SUPPORT_PAUSE
+    | SUPPORT_VOLUME_SET
+    | SUPPORT_VOLUME_MUTE
+    | SUPPORT_TURN_ON
+    | SUPPORT_TURN_OFF
+    | SUPPORT_CLEAR_PLAYLIST
+    | SUPPORT_PLAY
+    | SUPPORT_SHUFFLE_SET
+    | SUPPORT_REPEAT_SET
+    | SUPPORT_PREVIOUS_TRACK
+    | SUPPORT_NEXT_TRACK
+    | SUPPORT_SELECT_SOUND_MODE
+    | SUPPORT_SELECT_SOURCE
+    | SUPPORT_STOP
+    | SUPPORT_BROWSE_MEDIA
+    | SUPPORT_PLAY_MEDIA
 )
 
 
@@ -162,7 +181,6 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         self.coordinator.musiccast.register_group_update_callback(
             self.update_all_mc_entities
         )
-
     async def async_will_remove_from_hass(self):
         """Entity being removed from hass."""
         # The opposite of async_added_to_hass. Remove any registered call backs here.
@@ -187,6 +205,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         return (
                 self.coordinator.data.netusb_input
                 == self.coordinator.data.zones[self._zone_id].input
+
         )
 
     @property
@@ -256,22 +275,26 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
     async def async_turn_on(self):
         """Turn the media player on."""
         await self.coordinator.musiccast.turn_on(self._zone_id)
+
         self.schedule_update_ha_state()
 
     async def async_turn_off(self):
         """Turn the media player off."""
         await self.coordinator.musiccast.turn_off(self._zone_id)
+
         self.schedule_update_ha_state()
 
     async def async_mute_volume(self, mute):
         """Mute the volume."""
 
         await self.coordinator.musiccast.mute_volume(self._zone_id, mute)
+
         self.schedule_update_ha_state()
 
     async def async_set_volume_level(self, volume):
         """Set the volume level, range 0..1."""
         await self.coordinator.musiccast.set_volume_level(self._zone_id, volume)
+
         self.schedule_update_ha_state()
 
     async def async_media_play(self):
@@ -284,6 +307,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         if self._is_netusb:
             await self.coordinator.musiccast.netusb_pause()
 
+
     async def async_media_stop(self):
         """Send stop command."""
         if self._is_netusb:
@@ -294,10 +318,12 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         if self._is_netusb:
             await self.coordinator.musiccast.netusb_shuffle(shuffle)
 
+
     async def async_select_sound_mode(self, sound_mode):
         """Select sound mode."""
         print(f'CHANGING TO SOUND MODE "{sound_mode}"')
         await self.coordinator.musiccast.select_sound_mode(self._zone_id, sound_mode)
+
 
     @property
     def media_content_id(self):
@@ -315,6 +341,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         return (
             self.coordinator.musiccast.media_image_url
             if self._is_netusb else ""
+
         )
 
     @property
@@ -325,6 +352,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         elif self._is_tuner:
             return self.coordinator.musiccast.tuner_media_title
 
+
         return None
 
     @property
@@ -334,6 +362,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
             return self.coordinator.data.netusb_artist
         elif self._is_tuner:
             return self.coordinator.musiccast.tuner_media_artist
+
 
         return None
 
@@ -372,6 +401,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         elif self._is_tuner:
             await self.coordinator.musiccast.tuner_previous_station()
 
+
     async def async_media_next_track(self):
         """Send next track command."""
         if self._is_netusb:
@@ -381,6 +411,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
 
     def clear_playlist(self):
         """Clear players playlist."""
+
         self._cur_track = 0
         self._player_state = STATE_OFF
         self.schedule_update_ha_state()
@@ -393,6 +424,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
     async def async_select_source(self, source):
         """Select input source."""
         await self.coordinator.musiccast.select_source(self._zone_id, source)
+
 
     @property
     def source(self):
@@ -433,6 +465,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
 
     async def async_play_media(self, media_type: str, media_id: str, **kwargs) -> None:
         """Play media."""
+
         if media_id:
             parts = media_id.split(":")
 
@@ -443,6 +476,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
                     index = "0"
 
                 await self.coordinator.musiccast.play_list_media(index, self._zone_id)
+
 
             elif parts[0] == "presets":
                 index = parts[1]
@@ -487,6 +521,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
             can_play=media_content_provider.can_play,
             can_expand=media_content_provider.can_browse,
             children=children
+
         )
 
         return overview
@@ -499,11 +534,13 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         """Play the selected preset."""
         await self.coordinator.musiccast.store_netusb_preset(preset)
 
+
     async def set_sleep_timer(self, sleep_time=0):
         """Set sleep time"""
         if 'sleep' not in self.coordinator.data.zones[self._zone_id].func_list:
             raise Exception(self.entity_id + " does not have a sleep timer.")
         await self.coordinator.musiccast.set_sleep_timer(self._zone_id, sleep_time)
+
 
     @property
     def alarm_input_list(self):
@@ -511,11 +548,13 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
             return {}
         return self.coordinator.musiccast.alarm_input_list
 
+
     async def configure_alarm(self, enable=None, volume=None, alarm_time=None, source=""):
         """Setup alarm"""
         if not self.coordinator.data.has_alarm:
             raise Exception(self.entity_id + " does not have a alarm.")
         await self.coordinator.musiccast.configure_alarm(enable, volume, alarm_time, source)
+
 
     # Group and MusicCast System specific functions/properties
 
@@ -553,8 +592,10 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
         If the media player is not part of a group, False is returned.
         """
         return (
+
                 self.is_network_client or
                 self.source == ATTR_MAIN_SYNC
+
         )
 
     def get_all_mc_entities(self):
@@ -591,6 +632,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
                         self.ip_address == group_server.ip_address and
                         self.source == ATTR_MAIN_SYNC
                 )
+
         )
 
     @property
@@ -662,6 +704,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
             group,
             distribution_num
         )
+
         _LOGGER.info(self.entity_id + " added the following entities " + str(entities))
         _LOGGER.info(self.entity_id + " has now the following musiccast group " + str(self.musiccast_group))
 
@@ -705,6 +748,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
 
     # Internal client functions
 
+
     async def async_client_join(self, group_id, server):
         """Let the client join a group.
 
@@ -737,7 +781,9 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
                 await self.async_client_leave_group()
 
         elif self.ip_address in server.coordinator.data.group_client_list and \
+
                 self.coordinator.data.group_id == server.coordinator.data.group_id and \
+
                 self.coordinator.data.group_role == "client":
             # The device is already part of this group (e.g. main zone is also a client of this group).
             # Just select mc_link as source
@@ -779,6 +825,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
                     servers[0].zone_id, [self.ip_address], self.get_distribution_num()
                 )
 
+
         for server in self.get_all_server_entities():
             await server.async_check_client_list()
 
@@ -810,6 +857,7 @@ class MusicCastMediaPlayer(MediaPlayerEntity, MusicCastDeviceEntity):
             await self.coordinator.musiccast.mc_server_group_reduce(
                 self._zone_id, client_ips_for_removal, distribution_num
             )
+
         if len(self.musiccast_group) < 2:
             # The group is empty, stop distribution.
             await self.async_server_close_group()
