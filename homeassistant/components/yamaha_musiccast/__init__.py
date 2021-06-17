@@ -44,6 +44,7 @@ async def async_setup(hass: HomeAssistant, config: dict):
         """Handle services."""
         entity_ids = service_call.data.get("entity_id", [])
         if not entity_ids:
+            _LOGGER.error("There were no entities specified")
             return
 
         all_entities = []
@@ -74,6 +75,8 @@ async def async_setup(hass: HomeAssistant, config: dict):
                         "Invalid entity specified for unjoin service: %s",
                         entity,
                     )
+        else:
+            _LOGGER.error("Unknown service %s", service_call.service)
 
     hass.services.async_register(
         DOMAIN,
